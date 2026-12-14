@@ -1,68 +1,53 @@
-# CCTurtles-Vista (NeoForge 1.21.1)
+# Vista CC:Turtle
 
-Addon that lets a CC: Tweaked turtle **equip a Vista viewfinder camera** and act as a
-moving Vista camera: its live feed can be shown on any Vista TV/projector, and its aim
-is controlled from Lua.
+Put a Vista camera on a CC: Tweaked turtle and watch its live view on a Vista TV or projector. You aim the camera from Lua.
 
-Requires: Minecraft 1.21.1, NeoForge, CC: Tweaked >= 1.120.2, Vista, Moonlight Lib.
+## What it adds
 
-## Using it
+- **A turtle upgrade.** A turtle can equip a Vista **viewfinder** as a camera upgrade.
+- **A Lua peripheral**, `vista_turtle_camera`, for controlling the camera.
+- **A moving camera feed.** The feed follows the turtle as it drives around, and Vista's chunk loading follows it while a TV is watching.
 
-1. Craft a turtle with a viewfinder in the same row (`turtle + vista:viewfinder`) —
-   the usual CC turtle-upgrade recipe — or just put a viewfinder item straight into
-   the turtle's upgrade slot (GUI) / inventory and equip it:
-   ```lua
-   turtle.select(1)          -- slot holding a vista:viewfinder item
-   turtle.equipRight()       -- or equipLeft()
-   ```
-2. Link a TV: put a **hollow cassette** in the turtle, then from Lua stamp it with
-   this camera's feed id (or skip Lua and read the id with `getFeedId()`):
-   ```lua
-   local cam = peripheral.wrap("right")
-   cam.linkCassette()        -- stamps the selected slot's hollow cassette
-   ```
-   Take the cassette out of the turtle and insert it into a powered Vista TV or
-   projector. The TV now shows the turtle's camera feed.
-3. Drive around and pan/zoom from Lua (see API below). Unequip the camera and the
-   feed goes away; re-equip the same viewfinder item and the same feed id (and aim,
-   zoom and lens) comes back.
+## How it works
 
-The camera sits on top of the turtle and looks along the turtle's nose by default;
-yaw/pitch are offsets from turtle facing, so the view pans along as the turtle turns.
-Vista's chunk loading follows the turtle while a TV is watching it.
+1. **Equip the camera.** Craft a turtle with a viewfinder (`turtle + vista:viewfinder`), or put a viewfinder in the turtle's inventory and run `turtle.equipRight()` or `turtle.equipLeft()`.
+2. **Link a TV.** Put a **hollow cassette** in the turtle and run `peripheral.wrap("right").linkCassette()`. This stamps the cassette with the camera's feed ID. Take it out and insert it into a powered Vista TV or projector to see the feed.
+3. **Drive and aim.** The camera sits on top of the turtle and looks the way it faces. Yaw and pitch are offsets from the turtle's facing, so the view turns when the turtle turns. Pans are smoothed like a real camera.
 
-## Lua API — peripheral `vista_turtle_camera` (wrap "left"/"right")
+Settings are saved with the camera, so aim, zoom and lens survive restarts and breaking and re-placing the turtle. If you unequip the camera and re-equip the same viewfinder, you get the same feed ID back.
 
-| Method | Returns | Notes |
-|---|---|---|
-| `getFeedId()` | string | feed UUID; same id the linked cassette carries |
-| `linkCassette([slot])` | bool | stamp hollow cassette in turtle slot (default: selected). false if that slot has no hollow cassette |
-| `getYaw()` / `setYaw(deg)` | float / – | absolute compass yaw of the camera |
-| `getLocalYaw()` / `setLocalYaw(deg)` | float / – | yaw offset from turtle facing (-180..180, 360° pan wraps) |
-| `getPitch()` / `setPitch(deg)` | float / – | -90..90, clamped (negative = up) |
-| `getZoom()` / `setZoom(n)` | int / – | 1..44, clamped |
-| `isLocked()` / `setLocked(bool)` | bool / – | mirrors Vista's lock flag |
-| `getLens()` | string | registry id of equipped lens item, `""` if none |
-| `setLens([slot])` | bool | equip lens from turtle slot (must be a valid viewfinder lens); no arg removes it (returned to inventory) |
-| `getPosition()` | x, y, z | turtle block position |
-| `getDirection()` | string | "north"/"south"/"east"/"west" |
+## Lua API
 
-Aim changes are smoothed by Vista's orientation rig (like a real camera panning),
-and are persisted with the camera, so they survive restarts and turtle break/place.
-The feed id also works with the companion `vistacc` mod's `useFeed()` if you want
-the picture on CC monitors instead of / as well as a TV.
+Peripheral type: `vista_turtle_camera` (wrap `"left"` or `"right"`)
 
-## Building
+| Method | What it does |
+|---|---|
+| `getFeedId()` | Returns the feed's UUID |
+| `linkCassette([slot])` | Stamps a hollow cassette with this camera's feed |
+| `setYaw(deg)` / `getYaw()` | Absolute compass direction |
+| `setLocalYaw(deg)` / `getLocalYaw()` | Direction relative to the turtle (-180 to 180) |
+| `setPitch(deg)` / `getPitch()` | Up/down, -90 to 90 (negative looks up) |
+| `setZoom(n)` / `getZoom()` | Zoom level, 1 to 44 |
+| `setLocked(bool)` / `isLocked()` | Vista's lock flag |
+| `setLens([slot])` / `getLens()` | Equip or remove a viewfinder lens |
+| `getPosition()` / `getDirection()` | The turtle's block position and facing |
 
-```bash
-export JAVA_HOME=/usr/lib/jvm/java-21-openjdk   # Java 21
-./gradlew build
-# -> build/libs/CCTurtles-Vista-1.0.0.jar
+**Example:**
+```lua
+local cam = peripheral.wrap("right")
+cam.linkCassette()
+cam.setZoom(4)
+cam.setLocalYaw(90)   -- look right
+turtle.forward()
 ```
 
-The build compiles against the original `vista-1.21.1-6.1.0-neoforge.jar` from the
-Prism instance (path in `build.gradle`); point it at wherever your Vista jar is.
-No mixins: everything goes through Vista's public broadcast-location/registry APIs
-and a detached viewfinder instance per camera (see `CameraManager`).
+The feed ID also works with the companion `vistacc` mod's `useFeed()`, if you want the picture on CC monitors as well.
 
-Example program: `examples/turtle_camera.lua`.
+## Supported versions
+
+| Minecraft | Loader |
+|---|---|
+| 1.21.1 | NeoForge |
+| 1.20.1 | Forge |
+
+**Requires:** CC: Tweaked, Vista, and Moonlight Lib, using the versions that match your Minecraft version. On 1.21.1 that means CC: Tweaked 1.120.2 or newer and Moonlight Lib 1.21.1-3.7.2 or newer.
