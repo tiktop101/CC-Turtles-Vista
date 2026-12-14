@@ -62,7 +62,8 @@ neoForge {
 
 dependencies {
 
-    compileOnly files("/home/tom/.local/share/PrismLauncher/instances/1.21.1/minecraft/mods/vista-1.21.1-6.1.0-neoforge.jar")
+    // Vista (NeoForge file fetched from Modrinth maven; see vista_version note)
+    compileOnly "maven.modrinth:vista_tv:${project.vista_version}"
     compileOnly "maven.modrinth:moonlight:${project.moonlight_version}"
     compileOnly "maven.modrinth:architectury-api:13.0.11+neoforge"
     compileOnly "org.jetbrains:annotations:24.1.0"
