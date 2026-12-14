@@ -1,4 +1,4 @@
-# CC:Turtle Vista
+# CC:Turtles Vista
 
 Put a Vista camera on a CC: Tweaked turtle and watch its live view on a Vista TV or projector. You aim the camera from Lua.
 
