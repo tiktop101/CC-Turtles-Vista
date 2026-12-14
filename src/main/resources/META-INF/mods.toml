@@ -1,0 +1,51 @@
+modLoader = "javafml"
+loaderVersion = "[47,)"
+
+license = "Mozilla Public License Version 2.0"
+
+[[mods]]
+modId = "ccturtlesvista"
+version = "1.0.0"
+displayName = "CCTurtles-Vista"
+authors = "tom"
+description = '''
+stick a vista camera on your cc turtle and watch it drive around on your tv. aim it from lua, link it with a hollow cassette, done.
+'''
+
+[[mixins]]
+config = "visturtle1201.mixins.json"
+
+[[dependencies.ccturtlesvista]]
+    modId = "forge"
+    mandatory = true
+    versionRange = "[47,)"
+    ordering = "NONE"
+    side = "BOTH"
+
+[[dependencies.ccturtlesvista]]
+    modId = "minecraft"
+    mandatory = true
+    versionRange = "[1.20.1,1.20.2)"
+    ordering = "NONE"
+    side = "BOTH"
+
+[[dependencies.ccturtlesvista]]
+    modId = "computercraft"
+    mandatory = true
+    versionRange = "[1.116.0,)"
+    ordering = "NONE"
+    side = "BOTH"
+
+[[dependencies.ccturtlesvista]]
+    modId = "vista"
+    mandatory = true
+    versionRange = "*"
+    ordering = "AFTER"
+    side = "BOTH"
+
+[[dependencies.ccturtlesvista]]
+    modId = "moonlight"
+    mandatory = true
+    versionRange = "[1.20-2.16.19,)"
+    ordering = "NONE"
+    side = "BOTH"

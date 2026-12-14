@@ -1,53 +1,38 @@
 package com.tom.visturtle;
 
-import java.util.UUID;
-import net.mehvahdjukaar.moonlight.api.platform.RegHelper;
-import net.mehvahdjukaar.vista.VistaMod;
-import net.minecraft.core.UUIDUtil;
-import net.minecraft.core.component.DataComponentType;
-import net.minecraft.core.registries.Registries;
+import dan200.computercraft.api.turtle.TurtleUpgradeSerialiser;
+import net.mehvahdjukaar.moonlight.api.platform.network.ChannelHandler;
+import net.mehvahdjukaar.moonlight.api.platform.network.NetworkDir;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
-import dan200.computercraft.api.turtle.ITurtleUpgrade;
-import dan200.computercraft.api.upgrades.UpgradeType;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.registries.RegisterEvent;
 
 @Mod(VistaTurtleMod.MODID)
 public class VistaTurtleMod {
     public static final String MODID = "ccturtlesvista";
+    public static final String NBT_KEY = "ccturtlesvista_camera_id";
 
-    public static final DeferredRegister<DataComponentType<?>> COMPONENTS =
-            DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, MODID);
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<UUID>> CAMERA_ID = COMPONENTS.register("camera_id",
-            () -> DataComponentType.<UUID>builder()
-                    .persistent(UUIDUtil.CODEC)
-                    .networkSynchronized(UUIDUtil.STREAM_CODEC)
-                    .cacheEncoding()
-                    .build());
+    public static final TurtleUpgradeSerialiser<VistaCameraUpgrade> SERIALISER =
+            TurtleUpgradeSerialiser.simpleWithCustomItem(VistaCameraUpgrade::new);
 
-    public static final DeferredRegister<UpgradeType<? extends ITurtleUpgrade>> TURTLE_TYPES =
-            DeferredRegister.create(ITurtleUpgrade.typeRegistry(), MODID);
-    public static final DeferredHolder<UpgradeType<? extends ITurtleUpgrade>, UpgradeType<VistaCameraUpgrade>> CAMERA_TYPE =
-            TURTLE_TYPES.register("camera", () -> VistaCameraUpgrade.TYPE);
+    public static ChannelHandler CHANNEL;
 
-    public VistaTurtleMod(IEventBus modBus) {
-        COMPONENTS.register(modBus);
-        TURTLE_TYPES.register(modBus);
-        modBus.addListener(VistaTurtleMod::onRegisterPayloads);
+    public VistaTurtleMod() {
+        IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
+        modBus.addListener((RegisterEvent event) -> event.register(
+                TurtleUpgradeSerialiser.registryId(),
+                new ResourceLocation(MODID, "camera"),
+                () -> SERIALISER));
 
-        RegHelper.register(
-                ResourceLocation.fromNamespaceAndPath(MODID, "turtle_location"),
-                () -> TurtleBroadcastLocation.TYPE,
-                VistaMod.BROADCAST_LOCATION_REGISTRY.key());
+        CHANNEL = ChannelHandler.builder("ccturtlesvista")
+                .register(NetworkDir.BOTH, SyncTurtleCameraPacket.class, SyncTurtleCameraPacket::new)
+                .build();
+
     }
 
-    private static void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playBidirectional(
-                SyncTurtleCameraPacket.TYPE,
-                SyncTurtleCameraPacket.STREAM_CODEC,
-                SyncTurtleCameraPacket::handle);
+    public static ResourceLocation res(String path) {
+        return new ResourceLocation(MODID, path);
     }
 }

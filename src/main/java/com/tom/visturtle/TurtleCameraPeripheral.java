@@ -10,13 +10,13 @@ import dan200.computercraft.api.peripheral.IComputerAccess;
 import dan200.computercraft.api.peripheral.IPeripheral;
 import dan200.computercraft.api.turtle.ITurtleAccess;
 import dan200.computercraft.api.turtle.TurtleSide;
-import net.mehvahdjukaar.moonlight.api.util.math.EntityAngles;
 import net.mehvahdjukaar.vista.VistaMod;
+import net.mehvahdjukaar.vista.common.cassette.HollowCassetteItem;
 import net.mehvahdjukaar.vista.common.view_finder.ViewFinderBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
@@ -29,6 +29,10 @@ public class TurtleCameraPeripheral implements IPeripheral {
         this.side = side;
     }
 
+    private CameraManager.State state() {
+        return CameraManager.serverState(turtle, side);
+    }
+
     private ViewFinderBlockEntity vf() {
         return CameraManager.serverVf(turtle, side);
     }
@@ -37,33 +41,8 @@ public class TurtleCameraPeripheral implements IPeripheral {
         return CameraManager.serverCameraId(turtle, side);
     }
 
-    private ServerLevel serverLevel() {
-        return (ServerLevel) turtle.getLevel();
-    }
-
-    private void applyAim(float pitch, float yaw) {
-        ViewFinderBlockEntity vf = vf();
-        vf.setLocalOrientation(EntityAngles.of(pitch, yaw).toQuaternion());
-        CameraManager.saveAim(vf, feedId(), serverLevel());
-        vf.syncToClients();
-    }
-
-    private EntityAngles localAngles() {
-        return EntityAngles.fromQuaternion(vf().getLocalOrientation(1.0F));
-    }
-
-    private static float norm180(float deg) {
-        float d = deg % 360.0F;
-        if (d <= -180.0F) {
-            d += 360.0F;
-        } else if (d > 180.0F) {
-            d -= 360.0F;
-        }
-        return d;
-    }
-
     private float turtleYaw() {
-        return EntityAngles.fromDirection(turtle.getDirection()).yaw();
+        return turtle.getDirection().toYRot();
     }
 
     @LuaFunction(mainThread = true)
@@ -88,68 +67,64 @@ public class TurtleCameraPeripheral implements IPeripheral {
         if (stack.isEmpty() || stack.getItem() != VistaMod.HOLLOW_CASSETTE.get()) {
             return false;
         }
-        stack.set(VistaMod.LINKED_FEED_COMPONENT.get(), feedId());
+        HollowCassetteItem.setLinkedFeed(stack, feedId());
         inventory.setItem(index, stack);
         return true;
     }
 
     @LuaFunction(mainThread = true)
     public final float getLocalYaw() {
-        return localAngles().yaw();
+        return state().localYaw;
     }
 
     @LuaFunction(mainThread = true)
     public final void setLocalYaw(double yaw) {
-        EntityAngles angles = localAngles();
-        applyAim(angles.pitch(), norm180((float) yaw));
+        state().localYaw = CameraManager.norm180((float) yaw);
+        CameraManager.saveAndBroadcast(turtle, side);
     }
 
     @LuaFunction(mainThread = true)
     public final float getPitch() {
-        return localAngles().pitch();
+        return state().pitch;
     }
 
     @LuaFunction(mainThread = true)
     public final void setPitch(double pitch) {
-        EntityAngles angles = localAngles();
-        applyAim((float) Math.clamp(pitch, -90.0, 90.0), angles.yaw());
+        state().pitch = net.minecraft.util.Mth.clamp((float) pitch, -90.0F, 90.0F);
+        CameraManager.saveAndBroadcast(turtle, side);
     }
 
     @LuaFunction(mainThread = true)
     public final float getYaw() {
-        return norm180(turtleYaw() + localAngles().yaw());
+        return CameraManager.norm180(turtleYaw() + state().localYaw);
     }
 
     @LuaFunction(mainThread = true)
     public final void setYaw(double yaw) {
-        EntityAngles angles = localAngles();
-        applyAim(angles.pitch(), norm180((float) yaw - turtleYaw()));
+        state().localYaw = CameraManager.norm180((float) yaw - turtleYaw());
+        CameraManager.saveAndBroadcast(turtle, side);
     }
 
     @LuaFunction(mainThread = true)
     public final int getZoom() {
-        return vf().getZoomLevel();
+        return state().zoom;
     }
 
     @LuaFunction(mainThread = true)
     public final void setZoom(int zoom) {
-        ViewFinderBlockEntity vf = vf();
-        vf.setZoomLevel(Math.clamp(zoom, 1, ViewFinderBlockEntity.MAX_ZOOM));
-        CameraManager.saveAim(vf, feedId(), serverLevel());
-        vf.syncToClients();
+        state().zoom = net.minecraft.util.Mth.clamp(zoom, 1, ViewFinderBlockEntity.MAX_ZOOM);
+        CameraManager.saveAndBroadcast(turtle, side);
     }
 
     @LuaFunction(mainThread = true)
     public final boolean isLocked() {
-        return vf().isLocked();
+        return state().locked;
     }
 
     @LuaFunction(mainThread = true)
     public final void setLocked(boolean locked) {
-        ViewFinderBlockEntity vf = vf();
-        vf.setLocked(locked);
-        CameraManager.saveAim(vf, feedId(), serverLevel());
-        vf.syncToClients();
+        state().locked = locked;
+        CameraManager.saveAndBroadcast(turtle, side);
     }
 
     @LuaFunction(mainThread = true)
@@ -180,7 +155,13 @@ public class TurtleCameraPeripheral implements IPeripheral {
             }
             int index = luaSlot - 1;
             ItemStack stack = inventory.getItem(index);
-            if (stack.isEmpty() || !ViewFinderBlockEntity.isLens(stack)) {
+            if (stack.isEmpty()) {
+                return false;
+            }
+
+            vf.setDisplayedItem(ItemStack.EMPTY);
+            if (!vf.canPlaceItem(0, stack)) {
+                vf.setDisplayedItem(currentLens);
                 return false;
             }
             ItemStack newLens = stack.copyWithCount(1);
@@ -191,8 +172,7 @@ public class TurtleCameraPeripheral implements IPeripheral {
                 returnLens(inventory, currentLens);
             }
         }
-        CameraManager.saveAim(vf, feedId(), serverLevel());
-        vf.syncToClients();
+        CameraManager.saveAndBroadcast(turtle, side);
         return true;
     }
 
@@ -204,7 +184,7 @@ public class TurtleCameraPeripheral implements IPeripheral {
             }
         }
         BlockPos pos = turtle.getPosition();
-        turtle.getLevel().addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(
+        turtle.getLevel().addFreshEntity(new ItemEntity(
                 turtle.getLevel(), pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, lens));
     }
 
@@ -236,7 +216,6 @@ public class TurtleCameraPeripheral implements IPeripheral {
                 CameraManager.serverUnequip(turtle, side);
             }
         } catch (Exception ignored) {
-
         }
     }
 

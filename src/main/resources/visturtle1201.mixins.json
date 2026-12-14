@@ -1,0 +1,17 @@
+{
+  "required": true,
+  "minVersion": "0.8.5",
+  "package": "com.tom.visturtle.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "visturtle1201.refmap.json",
+  "mixins": [
+    "BroadcastManagerGetBroadcastMixin"
+  ],
+  "client": [
+  ],
+  "server": [
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
