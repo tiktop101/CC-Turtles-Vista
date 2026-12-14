@@ -1,0 +1,121 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+    id 'idea'
+    id 'net.neoforged.moddev' version '2.0.141'
+}
+
+version = mod_version
+group = mod_group_id
+
+repositories {
+    mavenLocal()
+    mavenCentral()
+    maven {
+        name = "NeoForge"
+        url = "https://maven.neoforged.net/releases"
+    }
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = "Modrinth"
+                url = "https://api.modrinth.com/maven"
+            }
+        }
+        filter {
+            includeGroup "maven.modrinth"
+        }
+    }
+    maven {
+        name = "CC: Tweaked"
+        url = "https://maven.squiddev.cc"
+    }
+}
+
+base {
+    archivesName = mod_id
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+neoForge {
+    version = project.neo_version
+
+    runs {
+        client { client() }
+        server {
+            server()
+            programArgument '--nogui'
+        }
+        configureEach {
+            systemProperty 'forge.logging.markers', 'REGISTRIES'
+            logLevel = org.slf4j.event.Level.DEBUG
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+
+dependencies {
+
+    compileOnly files("/home/tom/.local/share/PrismLauncher/instances/1.21.1/minecraft/mods/vista-1.21.1-6.1.0-neoforge.jar")
+    compileOnly "maven.modrinth:moonlight:${project.moonlight_version}"
+    compileOnly "maven.modrinth:architectury-api:13.0.11+neoforge"
+    compileOnly "org.jetbrains:annotations:24.1.0"
+
+    compileOnly "cc.tweaked:cc-tweaked-1.21.1-forge:${project.computercraft_version}"
+    runtimeOnly "cc.tweaked:cc-tweaked-1.21.1-forge:${project.computercraft_version}"
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs += ['-Xdiags:verbose']
+}
+
+processResources {
+    var props = [minecraft_version_range: minecraft_version_range, neo_version_range: neo_version_range,
+        loader_version_range: loader_version_range, mod_id: mod_id, mod_name: mod_name, mod_license: mod_license,
+        mod_version: mod_version, mod_authors: mod_authors, mod_description: mod_description]
+    inputs.properties props
+    filesMatching(['META-INF/neoforge.mods.toml']) { expand props }
+}
+
+jar {
+    manifest {
+        attributes([
+                "Specification-Title"    : mod_name,
+                "Specification-Version"  : mod_version,
+                "Implementation-Title"   : mod_name,
+                "Implementation-Version" : mod_version,
+        ])
+    }
+}
+
+publishing {
+    publications {
+        register('mavenJava', MavenPublication) {
+            from components.java
+        }
+    }
+}
+
+idea {
+    module {
+        downloadSources = true
+        downloadJavadoc = true
+    }
+}
+
+tasks.register('renameReleaseJar') {
+    dependsOn tasks.named('jar')
+    doLast {
+        def src = tasks.named('jar').get().archiveFile.get().asFile
+        def dst = new File(src.parentFile, 'CCTurtles-Vista-1.0.0.jar')
+        java.nio.file.Files.move(src.toPath(), dst.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+    }
+}
+tasks.named('build') { dependsOn tasks.named('renameReleaseJar') }
