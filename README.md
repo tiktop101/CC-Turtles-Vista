@@ -41,8 +41,6 @@ cam.setLocalYaw(90)   -- look right
 turtle.forward()
 ```
 
-The feed ID also works with the companion `vistacc` mod's `useFeed()`, if you want the picture on CC monitors as well.
-
 ## Supported versions
 
 | Minecraft | Loader |
