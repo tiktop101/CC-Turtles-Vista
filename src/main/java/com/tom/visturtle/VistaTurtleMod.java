@@ -9,6 +9,8 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -37,6 +39,8 @@ public class VistaTurtleMod {
         COMPONENTS.register(modBus);
         TURTLE_TYPES.register(modBus);
         modBus.addListener(VistaTurtleMod::onRegisterPayloads);
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) ->
+                CameraManager.pruneOrphans(event.getServer()));
 
         RegHelper.register(
                 ResourceLocation.fromNamespaceAndPath(MODID, "turtle_location"),

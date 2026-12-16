@@ -1,12 +1,16 @@
 package com.tom.visturtle;
 
 import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import com.mojang.logging.LogUtils;
 import dan200.computercraft.api.turtle.ITurtleAccess;
 import dan200.computercraft.api.turtle.TurtleSide;
+import dan200.computercraft.shared.turtle.blocks.TurtleBlockEntity;
+import net.minecraft.server.MinecraftServer;
 import net.mehvahdjukaar.vista.VistaMod;
 import net.mehvahdjukaar.vista.common.broadcast.BroadcastManager;
 import net.mehvahdjukaar.vista.common.view_finder.ViewFinderBlockEntity;
@@ -23,6 +27,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.slf4j.Logger;
 
@@ -62,6 +67,54 @@ public final class CameraManager {
 
     public static Mount mount(UUID cameraId, boolean clientSide) {
         return (clientSide ? CLIENT_MOUNTS : SERVER_MOUNTS).get(cameraId);
+    }
+
+    public static void pruneOrphans(MinecraftServer server) {
+        if (SERVER_MOUNTS.isEmpty()) {
+            return;
+        }
+        List<UUID> dead = new ArrayList<>();
+        for (Map.Entry<UUID, Mount> entry : SERVER_MOUNTS.entrySet()) {
+            Mount mount = entry.getValue();
+            ServerLevel level = server.getLevel(mount.dimension());
+            if (level == null || !turtleStillMounted(level, mount.pos(), entry.getKey())) {
+                dead.add(entry.getKey());
+            }
+        }
+        for (UUID id : dead) {
+            Mount mount = SERVER_MOUNTS.get(id);
+            detach(mount == null ? null : server.getLevel(mount.dimension()), id);
+        }
+    }
+
+    private static boolean turtleStillMounted(ServerLevel level, BlockPos pos, UUID cameraId) {
+        if (!level.isLoaded(pos)) {
+            return true;
+        }
+        if (!(level.getBlockEntity(pos) instanceof TurtleBlockEntity turtleBe)) {
+            return false;
+        }
+        ITurtleAccess turtle = turtleBe.getAccess();
+        if (turtle == null) {
+            return false;
+        }
+        for (TurtleSide side : TurtleSide.values()) {
+            if (cameraId.equals(cameraId(turtle, side, false))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static void detach(@Nullable ServerLevel level, UUID id) {
+        SERVER_MOUNTS.remove(id);
+        SERVER_HEADINGS.remove(id);
+        SERVER_CAMS.remove(id);
+        if (level != null) {
+            BroadcastManager.getInstance(level).unlinkFeed(id);
+            PacketDistributor.sendToAllPlayers(
+                    new SyncTurtleCameraPacket(id, new Quaternionf(), 1, false, ItemStack.EMPTY, true));
+        }
     }
 
     private static final class Heading {
@@ -312,7 +365,10 @@ public final class CameraManager {
             return;
         }
         Mount mount = SERVER_MOUNTS.get(packet.cameraId());
-        boolean near = mount != null && player.level().dimension() == mount.dimension()
+        if (mount == null) {
+            return;
+        }
+        boolean near = player.level().dimension() == mount.dimension()
                 && player.blockPosition().closerThan(mount.pos(), 32);
         UUID currentUser = vf.getCurrentUser();
         if (currentUser != null && !currentUser.equals(player.getUUID())) {

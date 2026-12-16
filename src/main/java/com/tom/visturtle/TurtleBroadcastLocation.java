@@ -45,6 +45,9 @@ public record TurtleBroadcastLocation(ResourceKey<Level> dimension, UUID cameraI
             if (level == null || level.dimension() != dimension) {
                 return TriResult.empty();
             }
+            if (CameraManager.mount(cameraId, true) == null) {
+                return TriResult.empty();
+            }
             ViewFinderBlockEntity vf = CameraManager.clientGetOrCreate(cameraId, level);
             return TriResult.valid(vf);
         }
