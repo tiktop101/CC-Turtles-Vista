@@ -4,6 +4,8 @@ import dan200.computercraft.api.turtle.TurtleUpgradeSerialiser;
 import net.mehvahdjukaar.moonlight.api.platform.network.ChannelHandler;
 import net.mehvahdjukaar.moonlight.api.platform.network.NetworkDir;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
@@ -30,6 +32,11 @@ public class VistaTurtleMod {
                 .register(NetworkDir.BOTH, SyncTurtleCameraPacket.class, SyncTurtleCameraPacket::new)
                 .build();
 
+        MinecraftForge.EVENT_BUS.addListener((TickEvent.ServerTickEvent event) -> {
+            if (event.phase == TickEvent.Phase.END) {
+                CameraManager.pruneOrphans(event.getServer());
+            }
+        });
     }
 
     public static ResourceLocation res(String path) {

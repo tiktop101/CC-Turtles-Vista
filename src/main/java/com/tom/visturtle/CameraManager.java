@@ -1,11 +1,14 @@
 package com.tom.visturtle;
 
 import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import dan200.computercraft.shared.turtle.blocks.TurtleBlockEntity;
 import net.mehvahdjukaar.vista.VistaMod;
 import net.mehvahdjukaar.vista.common.BroadcastManager;
 import net.mehvahdjukaar.vista.common.view_finder.ViewFinderBlockEntity;
@@ -15,6 +18,7 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -25,6 +29,7 @@ import dan200.computercraft.api.turtle.ITurtleAccess;
 import dan200.computercraft.api.turtle.TurtleSide;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.jetbrains.annotations.Nullable;
 
 public final class CameraManager {
     private static final Logger LOGGER = LogManager.getLogger("ccturtlesvista");
@@ -73,6 +78,54 @@ public final class CameraManager {
 
     public static Mount mount(UUID cameraId, boolean clientSide) {
         return (clientSide ? CLIENT_MOUNTS : SERVER_MOUNTS).get(cameraId);
+    }
+
+    public static void pruneOrphans(MinecraftServer server) {
+        if (SERVER_MOUNTS.isEmpty()) {
+            return;
+        }
+        List<UUID> dead = new ArrayList<>();
+        for (Map.Entry<UUID, Mount> entry : SERVER_MOUNTS.entrySet()) {
+            Mount mount = entry.getValue();
+            ServerLevel level = server.getLevel(mount.dimension());
+            if (level == null || !turtleStillMounted(level, mount.pos(), entry.getKey())) {
+                dead.add(entry.getKey());
+            }
+        }
+        for (UUID id : dead) {
+            Mount mount = SERVER_MOUNTS.get(id);
+            detach(mount == null ? null : server.getLevel(mount.dimension()), id);
+        }
+    }
+
+    private static boolean turtleStillMounted(ServerLevel level, BlockPos pos, UUID cameraId) {
+        if (!level.isLoaded(pos)) {
+            return true;
+        }
+        if (!(level.getBlockEntity(pos) instanceof TurtleBlockEntity turtleBe)) {
+            return false;
+        }
+        ITurtleAccess turtle = turtleBe.getAccess();
+        if (turtle == null) {
+            return false;
+        }
+        for (TurtleSide side : TurtleSide.values()) {
+            if (cameraId.equals(cameraId(turtle, side, false))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static void detach(@Nullable ServerLevel level, UUID id) {
+        SERVER_MOUNTS.remove(id);
+        SERVER_HEADINGS.remove(id);
+        SERVER_CAMS.remove(id);
+        if (level != null) {
+            BroadcastManager.getInstance(level).unlinkFeed(id);
+            VistaTurtleMod.CHANNEL.sendToAllClientPlayers(new SyncTurtleCameraPacket(
+                    id, 0.0F, 0.0F, 1, false, true, ItemStack.EMPTY));
+        }
     }
 
     public static float norm180(float deg) {
@@ -375,6 +428,9 @@ public final class CameraManager {
 
     public static ViewFinderBlockEntity broadcastFor(UUID feedId, boolean clientSide) {
         if (clientSide) {
+            if (!CLIENT_MOUNTS.containsKey(feedId)) {
+                return null;
+            }
             ViewFinderBlockEntity vf = CLIENT_CAMS.get(feedId);
             if (vf == null) {
                 Level level = clientLevel();
@@ -394,7 +450,10 @@ public final class CameraManager {
             return;
         }
         Mount mount = SERVER_MOUNTS.get(packet.cameraId());
-        boolean near = mount != null && player.level().dimension() == mount.dimension()
+        if (mount == null) {
+            return;
+        }
+        boolean near = player.level().dimension() == mount.dimension()
                 && player.blockPosition().closerThan(mount.pos(), 32);
         UUID currentUser = vf.getCurrentUser();
         if (currentUser != null && !currentUser.equals(player.getUUID())) {
