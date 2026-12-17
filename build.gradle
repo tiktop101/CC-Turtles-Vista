@@ -16,7 +16,7 @@ plugins {
 
 apply plugin: 'org.spongepowered.mixin'
 
-version = '1.0.1'
+version = '1.0.2'
 group = 'com.tom.visturtle'
 
 base {
@@ -90,7 +90,7 @@ tasks.register('renameReleaseJar') {
     dependsOn tasks.named('reobfJar')
     doLast {
         def src = tasks.named('jar').get().archiveFile.get().asFile
-        def dst = new File(src.parentFile, 'CCTurtles-Vista-1.0.1.jar')
+        def dst = new File(src.parentFile, 'CCTurtles-Vista-1.0.2.jar')
         java.nio.file.Files.move(src.toPath(), dst.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
     }
 }

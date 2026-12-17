@@ -68,8 +68,27 @@ public class TurtleCameraPeripheral implements IPeripheral {
             return false;
         }
         HollowCassetteItem.setLinkedFeed(stack, feedId());
+        stack.getOrCreateTag().putString("ctv_turtle", cassetteName());
         inventory.setItem(index, stack);
         return true;
+    }
+
+    private String cassetteName() {
+        dan200.computercraft.shared.turtle.blocks.TurtleBlockEntity be = null;
+        if (turtle.getLevel() != null
+                && turtle.getLevel().getBlockEntity(turtle.getPosition()) instanceof dan200.computercraft.shared.turtle.blocks.TurtleBlockEntity found) {
+            be = found;
+        } else if (turtle instanceof dan200.computercraft.shared.turtle.blocks.TurtleBlockEntity direct) {
+            be = direct;
+        }
+        if (be != null) {
+            String label = be.getLabel();
+            if (label != null && !label.isBlank()) {
+                return "Turtle " + label;
+            }
+            return "Turtle #" + be.getComputerID();
+        }
+        return "Turtle camera";
     }
 
     @LuaFunction(mainThread = true)
