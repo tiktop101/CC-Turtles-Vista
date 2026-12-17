@@ -114,7 +114,7 @@ tasks.register('renameReleaseJar') {
     dependsOn tasks.named('jar')
     doLast {
         def src = tasks.named('jar').get().archiveFile.get().asFile
-        def dst = new File(src.parentFile, 'CCTurtles-Vista-1.0.1.jar')
+        def dst = new File(src.parentFile, 'CCTurtles-Vista-1.0.2.jar')
         java.nio.file.Files.move(src.toPath(), dst.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
     }
 }
